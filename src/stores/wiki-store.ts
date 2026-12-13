@@ -18,6 +18,7 @@ import type { OutputLanguage } from "@/lib/output-language-options"
 export type CustomApiMode = "chat_completions" | "anthropic_messages"
 export type AzureModelFamily = "auto" | "gpt5"
 export type ReasoningMode = "auto" | "off" | "low" | "medium" | "high" | "max" | "custom"
+export type IngestLanguagePolicy = "strict" | "repair" | "accept"
 
 export interface ReasoningConfig {
   mode: ReasoningMode
@@ -35,6 +36,8 @@ interface LlmConfig {
   maxContextSize: number // max context window in characters
   /** Model's maximum output tokens. Undefined keeps the legacy context-tier default. */
   maxOutputTokens?: number
+  /** What ingest does when a generated page misses the target language. */
+  ingestLanguagePolicy?: IngestLanguagePolicy
   apiMode?: CustomApiMode
   reasoning?: ReasoningConfig
   /**
@@ -346,6 +349,7 @@ export interface ProviderOverride {
   apiMode?: CustomApiMode
   maxContextSize?: number
   maxOutputTokens?: number
+  ingestLanguagePolicy?: IngestLanguagePolicy
   reasoning?: ReasoningConfig
   /** Reasoning used by structured ingest calls; defaults to off. */
   ingestReasoning?: ReasoningConfig

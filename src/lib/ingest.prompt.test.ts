@@ -10,6 +10,7 @@ import {
   computeIngestAnalysisMaxTokens,
   computeIngestReviewMaxTokens,
   resolveIngestGenerationMaxTokens,
+  resolveIngestAnalysisMaxTokens,
   computeIngestSourceBudget,
   formatIngestWarningLogEntry,
   splitSourceIntoSemanticChunks,
@@ -333,6 +334,9 @@ describe("long-source ingest planning", () => {
     expect(resolveIngestGenerationMaxTokens({ ...base, maxOutputTokens: 8_000 })).toBe(8_000)
     expect(resolveIngestGenerationMaxTokens({ ...base, maxOutputTokens: 0 })).toBe(32_768)
     expect(resolveIngestGenerationMaxTokens({ ...base, maxOutputTokens: Number.NaN })).toBe(32_768)
+    expect(resolveIngestAnalysisMaxTokens({ ...base, maxOutputTokens: 64_000 })).toBe(64_000)
+    expect(resolveIngestAnalysisMaxTokens({ ...base, maxOutputTokens: 8_000 })).toBe(8_000)
+    expect(resolveIngestAnalysisMaxTokens({ ...base, maxOutputTokens: 0 })).toBe(32_768)
     expect(resolveIngestGenerationMaxTokens(base)).toBe(32_768)
   })
 

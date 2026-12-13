@@ -1,4 +1,4 @@
-import type { LlmConfig } from "@/stores/wiki-store"
+import type { LlmConfig, IngestLanguagePolicy } from "@/stores/wiki-store"
 import type { ProviderOverride } from "@/stores/wiki-store"
 import { AZURE_OPENAI_API_VERSION } from "@/lib/azure-openai"
 import type { LlmPreset } from "./llm-presets"
@@ -36,6 +36,8 @@ export function resolveConfig(
   const maxContextSize =
     ov.maxContextSize ?? preset.suggestedContextSize ?? fallback.maxContextSize
   const maxOutputTokens = normalizeMaxOutputTokens(ov.maxOutputTokens)
+  const ingestLanguagePolicy: IngestLanguagePolicy =
+    ov.ingestLanguagePolicy ?? fallback.ingestLanguagePolicy ?? "strict"
   const reasoning = ov.reasoning ?? { mode: "auto" as const }
   // Carried alongside `reasoning`: without it the ingest selector would save a
   // value the resolved config drops, and ingest would keep using the default.
@@ -66,6 +68,7 @@ export function resolveConfig(
       customEndpoint: ov.baseUrl ?? preset.baseUrl ?? "",
       maxContextSize,
       maxOutputTokens,
+      ingestLanguagePolicy,
       apiMode: ov.apiMode ?? preset.apiMode ?? "chat_completions",
       reasoning,
       ingestReasoning,
@@ -86,6 +89,7 @@ export function resolveConfig(
       customEndpoint: fallback.customEndpoint,
       maxContextSize,
       maxOutputTokens,
+      ingestLanguagePolicy,
       reasoning,
       ingestReasoning,
       localCliIsolation: false,
@@ -106,6 +110,7 @@ export function resolveConfig(
       azureModelFamily: ov.azureModelFamily ?? preset.azureModelFamily ?? "auto",
       maxContextSize,
       maxOutputTokens,
+      ingestLanguagePolicy,
       reasoning,
       ingestReasoning,
       localCliIsolation: false,
@@ -126,6 +131,7 @@ export function resolveConfig(
       customEndpoint: fallback.customEndpoint,
       maxContextSize,
       maxOutputTokens,
+      ingestLanguagePolicy,
       reasoning,
       ingestReasoning,
       localCliIsolation,
@@ -146,6 +152,7 @@ export function resolveConfig(
     customEndpoint: fallback.customEndpoint,
     maxContextSize,
     maxOutputTokens,
+    ingestLanguagePolicy,
     reasoning,
     ingestReasoning,
     localCliIsolation: false,

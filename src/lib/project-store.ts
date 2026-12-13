@@ -2,6 +2,7 @@ import { load } from "@tauri-apps/plugin-store"
 import type { WikiProject } from "@/types/wiki"
 import type { ApiConfig, CustomLlmPreset, GeneralConfig, LlmConfig, SearchApiConfig, EmbeddingConfig, MineruConfig, MultimodalConfig, OutputLanguage, ProjectLlmOverride, ProviderConfigs, ProxyConfig, ScheduledImportConfig, SourceWatchConfig, TaskModelRoutingConfig } from "@/stores/wiki-store"
 import { normalizeSourceWatchConfig } from "@/lib/source-watch-config"
+import { normalizeOutputLanguage } from "@/lib/output-language-options"
 import { normalizePath } from "@/lib/path-utils"
 import { DEFAULT_ZOOM_LEVEL, clampZoomLevel } from "@/stores/zoom-store"
 
@@ -411,21 +412,23 @@ const SOURCE_WATCH_CONFIG_KEY = "sourceWatchConfig"
 const SOURCE_WATCH_ALL_PROJECTS_KEY = "sourceWatchAllProjects"
 
 export async function saveOutputLanguage(lang: OutputLanguage, projectId?: string): Promise<void> {
+  const normalized = normalizeOutputLanguage(lang)
   const store = await getStore()
   if (projectId) {
     const existing = (await store.get<Record<string, OutputLanguage>>(PROJECT_OUTPUT_LANGUAGE_KEY)) ?? {}
-    await store.set(PROJECT_OUTPUT_LANGUAGE_KEY, { ...existing, [projectId]: lang })
+    await store.set(PROJECT_OUTPUT_LANGUAGE_KEY, { ...existing, [projectId]: normalized })
   }
-  await store.set(OUTPUT_LANGUAGE_KEY, lang)
+  await store.set(OUTPUT_LANGUAGE_KEY, normalized)
 }
 
 export async function loadOutputLanguage(projectId?: string): Promise<OutputLanguage | null> {
   const store = await getStore()
   if (projectId) {
     const projectLanguages = await store.get<Record<string, OutputLanguage>>(PROJECT_OUTPUT_LANGUAGE_KEY)
-    return projectLanguages?.[projectId] ?? null
+    return projectLanguages?.[projectId] ? normalizeOutputLanguage(projectLanguages[projectId]) : null
   }
-  return (await store.get<OutputLanguage>(OUTPUT_LANGUAGE_KEY)) ?? null
+  const stored = await store.get<OutputLanguage>(OUTPUT_LANGUAGE_KEY)
+  return stored == null ? null : normalizeOutputLanguage(stored)
 }
 
 export async function saveProjectFileSyncEnabled(enabled: boolean, projectId?: string): Promise<void> {

@@ -81,7 +81,7 @@ function ingestAnalysisRequest(config: LlmConfig): {
   maxTokens: number
   reasoning: ReasoningConfig
 } {
-  const contentTokens = computeIngestAnalysisMaxTokens(config.maxContextSize)
+  const contentTokens = resolveIngestAnalysisMaxTokens(config)
   const requested = resolveIngestReasoning(config)
   const reasoning = requested.mode === "custom"
     ? {
@@ -372,6 +372,7 @@ function resolveCaptionConfig(
   }
 }
 import { buildLanguageDirective, getOutputLanguage } from "@/lib/output-language"
+import { normalizeOutputLanguage } from "@/lib/output-language-options"
 import { detectLanguage } from "@/lib/detect-language"
 import { getLanguagePromptName, sameScriptFamily } from "@/lib/language-metadata"
 import {
@@ -1605,6 +1606,7 @@ async function autoIngestImpl(
  * language (observed ~once in 5 real-LLM runs on MiniMax-M2.7-highspeed).
  */
 function contentMatchesTargetLanguage(content: string, target: string): boolean {
+  target = normalizeOutputLanguage(target)
   // Strip frontmatter
   const fmEnd = content.indexOf("\n---\n", 3)
   let body = fmEnd > 0 ? content.slice(fmEnd + 5) : content
@@ -1674,7 +1676,7 @@ export function rewriteIngestPathFromTitleForTargetLanguage(
   // outweigh a short CJK title and silently retain an ASCII filename.
   const shouldUseCjkFilename = !targetLang || targetLang === "auto"
     ? Boolean(title && containsCjk(title))
-    : CJK_OUTPUT_LANGUAGES.has(targetLang)
+    : CJK_OUTPUT_LANGUAGES.has(normalizeOutputLanguage(targetLang))
   if (!shouldUseCjkFilename) {
     return relativePath
   }
@@ -2093,6 +2095,83 @@ function sourceSummaryBlockWarning(
   return null
 }
 
+
+async function repairLanguageMismatch(
+  content: string,
+  targetLang: string,
+  llmConfig: LlmConfig,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const languageName =
+    targetLang === "zh"
+      ? "Simplified Chinese"
+      : targetLang === "en"
+        ? "English"
+        : targetLang === "ja"
+          ? "Japanese"
+          : targetLang === "ko"
+            ? "Korean"
+            : targetLang === "de"
+              ? "German"
+              : targetLang === "fr"
+                ? "French"
+                : targetLang === "es"
+                  ? "Spanish"
+                  : targetLang === "it"
+                    ? "Italian"
+                    : targetLang === "ru"
+                      ? "Russian"
+                      : targetLang
+
+  let translation = ""
+  let translationError = ""
+  let truncated = false
+  try {
+    await streamChat(
+      llmConfig,
+      [
+        {
+          role: "system",
+          content:
+            `You are a precise translation editor for a Markdown wiki. ` +
+            `Rewrite the supplied page so that every natural-language sentence is in ${languageName}. ` +
+            `Preserve the YAML frontmatter, headings, Markdown structure, wikilinks, code blocks, ` +
+            `math, formulas, tables, filenames, URLs, and technical identifiers exactly. ` +
+            `Translate the title and prose, but do not add or remove facts. ` +
+            `Return only the complete Markdown page, starting with its frontmatter when present. ` +
+            `Do not wrap the answer in code fences and do not add commentary.`,
+        },
+        { role: "user", content },
+      ],
+      {
+        onToken: (token) => { translation += token },
+        onDone: (completion) => { truncated = completion?.truncated === true },
+        onError: (err) => { translationError = err.message },
+      },
+      signal,
+      {
+        temperature: 0.1,
+        reasoning: resolveIngestReasoning(llmConfig),
+        max_tokens: resolveIngestGenerationMaxTokens(llmConfig),
+      },
+    )
+  } catch (err) {
+    translationError = err instanceof Error ? err.message : String(err)
+  }
+
+  if (translationError || truncated || !translation.trim()) return null
+
+  let repaired = translation.trim()
+  repaired = repaired
+    .replace(/^```(?:markdown|md)?\s*\n?/i, "")
+    .replace(/\n```\s*$/, "")
+    .replace(/^---FILE:[^\n]*\n?/, "")
+    .replace(/\n?---END FILE---\s*$/, "")
+    .trim()
+  repaired = sanitizeIngestedFileContent(repaired)
+  return repaired
+}
+
 async function writeFileBlocks(
   projectPath: string,
   text: string,
@@ -2129,7 +2208,8 @@ async function writeFileBlocks(
   const hardFailures: string[] = []
   const projectSchemaRouting = await loadProjectWikiSchemaRouting(projectPath)
 
-  const targetLang = useWikiStore.getState().outputLanguage
+  const targetLang = normalizeOutputLanguage(useWikiStore.getState().outputLanguage)
+  const languagePolicy = llmConfig.ingestLanguagePolicy ?? "strict"
   const today = currentWikiDate()
 
   for (const { path: rawRelativePath, content: rawContent } of blocks) {
@@ -2228,10 +2308,33 @@ async function writeFileBlocks(
       !isEntityOrSource &&
       !contentMatchesTargetLanguage(content, targetLang)
     ) {
-      const msg = `Dropped "${relativePath}" — body language doesn't match target ${targetLang}.`
-      console.warn(`[ingest] ${msg}`)
-      warnings.push(msg)
-      continue
+      if (languagePolicy === "accept") {
+        warnings.push(`Accepted "${relativePath}" with body language not matching target ${targetLang}.`)
+      } else if (languagePolicy === "repair") {
+        const repaired = await repairLanguageMismatch(content, targetLang, llmConfig, signal)
+        if (repaired && contentMatchesTargetLanguage(repaired, targetLang)) {
+          content = repaired
+          content = sanitizeIngestedFileContent(content)
+          if (!isListingPath(relativePath)) {
+            content = stampGeneratedFrontmatterDates(content, today)
+          }
+          content = canonicalizeSourcesField(content, sourceFileName)
+          if (sourceSummaryPath && relativePath === sourceSummaryPath) {
+            content = sourceSummaryMediaRefsForExternalMarkdown(content)
+          }
+          warnings.push(`Translated "${relativePath}" to ${targetLang}.`)
+        } else {
+          const msg = `Dropped "${relativePath}" — body language doesn't match target ${targetLang}.`
+          console.warn(`[ingest] ${msg}`)
+          warnings.push(msg)
+          continue
+        }
+      } else {
+        const msg = `Dropped "${relativePath}" — body language doesn't match target ${targetLang}.`
+        console.warn(`[ingest] ${msg}`)
+        warnings.push(msg)
+        continue
+      }
     }
 
     const fullPath = `${projectPath}/${relativePath}`
@@ -2871,6 +2974,13 @@ export function resolveIngestGenerationMaxTokens(config: LlmConfig): number {
   return (
     normalizeMaxOutputTokens(config.maxOutputTokens) ??
     computeIngestGenerationMaxTokens(config.maxContextSize)
+  )
+}
+
+export function resolveIngestAnalysisMaxTokens(config: LlmConfig): number {
+  return (
+    normalizeMaxOutputTokens(config.maxOutputTokens) ??
+    computeIngestAnalysisMaxTokens(config.maxContextSize)
   )
 }
 

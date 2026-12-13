@@ -43,3 +43,70 @@ export const OUTPUT_LANGUAGE_OPTIONS = [
 
 /** Canonical persisted values accepted by output-language settings. */
 export type OutputLanguage = (typeof OUTPUT_LANGUAGE_OPTIONS)[number]["value"]
+
+const OUTPUT_LANGUAGE_ALIASES: Record<string, OutputLanguage> = {
+  auto: "auto",
+  en: "English",
+  "en-us": "English",
+  "en-gb": "English",
+  english: "English",
+  zh: "Chinese",
+  "zh-cn": "Chinese",
+  "zh-hans": "Chinese",
+  "zh-sg": "Chinese",
+  chinese: "Chinese",
+  "simplified chinese": "Chinese",
+  "zh-tw": "Traditional Chinese",
+  "zh-hk": "Traditional Chinese",
+  "zh-hant": "Traditional Chinese",
+  "traditional chinese": "Traditional Chinese",
+  ja: "Japanese",
+  japanese: "Japanese",
+  ko: "Korean",
+  korean: "Korean",
+  vi: "Vietnamese",
+  vietnamese: "Vietnamese",
+  fr: "French",
+  french: "French",
+  de: "German",
+  german: "German",
+  es: "Spanish",
+  spanish: "Spanish",
+  pt: "Portuguese",
+  portuguese: "Portuguese",
+  it: "Italian",
+  italian: "Italian",
+  ru: "Russian",
+  russian: "Russian",
+  ar: "Arabic",
+  arabic: "Arabic",
+  fa: "Persian",
+  persian: "Persian",
+  hi: "Hindi",
+  hindi: "Hindi",
+  tr: "Turkish",
+  turkish: "Turkish",
+  nl: "Dutch",
+  dutch: "Dutch",
+  pl: "Polish",
+  polish: "Polish",
+  cs: "Czech",
+  czech: "Czech",
+  sv: "Swedish",
+  swedish: "Swedish",
+  id: "Indonesian",
+  indonesian: "Indonesian",
+  th: "Thai",
+  thai: "Thai",
+  uk: "Ukrainian",
+  ukrainian: "Ukrainian",
+}
+
+/** Map legacy / ISO language codes to the canonical persisted values. */
+export function normalizeOutputLanguage(value: string | null | undefined): OutputLanguage {
+  const raw = (value ?? "").trim()
+  if (!raw) return "auto"
+  const canonical = OUTPUT_LANGUAGE_OPTIONS.find((option) => option.value === raw)
+  if (canonical) return canonical.value
+  return OUTPUT_LANGUAGE_ALIASES[raw.toLowerCase()] ?? "auto"
+}

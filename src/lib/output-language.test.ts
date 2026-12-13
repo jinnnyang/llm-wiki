@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest"
 import { getOutputLanguage, buildLanguageDirective, buildLanguageReminder } from "./output-language"
+import { normalizeOutputLanguage } from "./output-language-options"
 import { useWikiStore } from "@/stores/wiki-store"
 
 // Reset the outputLanguage back to "auto" before each test so tests can't
@@ -9,6 +10,17 @@ beforeEach(() => {
 })
 
 describe("getOutputLanguage", () => {
+  it("normalizes legacy ISO language codes to canonical output-language values", () => {
+    expect(normalizeOutputLanguage("zh")).toBe("Chinese")
+    expect(normalizeOutputLanguage("zh-CN")).toBe("Chinese")
+    expect(normalizeOutputLanguage("en")).toBe("English")
+    expect(normalizeOutputLanguage("ja")).toBe("Japanese")
+    expect(normalizeOutputLanguage("not-a-language")).toBe("auto")
+    useWikiStore.getState().setOutputLanguage("zh" as never)
+    expect(getOutputLanguage("whatever")).toBe("Chinese")
+    expect(buildLanguageDirective()).toContain("MANDATORY OUTPUT LANGUAGE: Chinese")
+  })
+
   it("uses the explicit user setting verbatim (Chinese)", () => {
     useWikiStore.getState().setOutputLanguage("Chinese")
     expect(getOutputLanguage("whatever fallback text")).toBe("Chinese")
