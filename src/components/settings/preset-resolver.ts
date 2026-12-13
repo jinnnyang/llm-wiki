@@ -2,6 +2,7 @@ import type { LlmConfig } from "@/stores/wiki-store"
 import type { ProviderOverride } from "@/stores/wiki-store"
 import { AZURE_OPENAI_API_VERSION } from "@/lib/azure-openai"
 import type { LlmPreset } from "./llm-presets"
+import { normalizeMaxOutputTokens } from "@/lib/output-token-limit"
 
 /**
  * Build the deliberately unusable sentinel config persisted when every
@@ -34,6 +35,7 @@ export function resolveConfig(
   const model = ov.model ?? preset.defaultModel ?? ""
   const maxContextSize =
     ov.maxContextSize ?? preset.suggestedContextSize ?? fallback.maxContextSize
+  const maxOutputTokens = normalizeMaxOutputTokens(ov.maxOutputTokens)
   const reasoning = ov.reasoning ?? { mode: "auto" as const }
   // Carried alongside `reasoning`: without it the ingest selector would save a
   // value the resolved config drops, and ingest would keep using the default.
@@ -63,6 +65,7 @@ export function resolveConfig(
       ollamaUrl: fallback.ollamaUrl,
       customEndpoint: ov.baseUrl ?? preset.baseUrl ?? "",
       maxContextSize,
+      maxOutputTokens,
       apiMode: ov.apiMode ?? preset.apiMode ?? "chat_completions",
       reasoning,
       ingestReasoning,
@@ -82,6 +85,7 @@ export function resolveConfig(
       ollamaUrl: ov.baseUrl ?? preset.baseUrl ?? "http://localhost:11434",
       customEndpoint: fallback.customEndpoint,
       maxContextSize,
+      maxOutputTokens,
       reasoning,
       ingestReasoning,
       localCliIsolation: false,
@@ -101,6 +105,7 @@ export function resolveConfig(
       azureApiVersion: ov.azureApiVersion ?? preset.azureApiVersion ?? AZURE_OPENAI_API_VERSION,
       azureModelFamily: ov.azureModelFamily ?? preset.azureModelFamily ?? "auto",
       maxContextSize,
+      maxOutputTokens,
       reasoning,
       ingestReasoning,
       localCliIsolation: false,
@@ -120,6 +125,7 @@ export function resolveConfig(
       ollamaUrl: fallback.ollamaUrl,
       customEndpoint: fallback.customEndpoint,
       maxContextSize,
+      maxOutputTokens,
       reasoning,
       ingestReasoning,
       localCliIsolation,
@@ -139,6 +145,7 @@ export function resolveConfig(
     ollamaUrl: fallback.ollamaUrl,
     customEndpoint: fallback.customEndpoint,
     maxContextSize,
+    maxOutputTokens,
     reasoning,
     ingestReasoning,
     localCliIsolation: false,

@@ -33,6 +33,8 @@ interface LlmConfig {
   azureApiVersion?: string
   azureModelFamily?: AzureModelFamily
   maxContextSize: number // max context window in characters
+  /** Model's maximum output tokens. Undefined keeps the legacy context-tier default. */
+  maxOutputTokens?: number
   apiMode?: CustomApiMode
   reasoning?: ReasoningConfig
   /**
@@ -343,6 +345,7 @@ export interface ProviderOverride {
   azureModelFamily?: AzureModelFamily
   apiMode?: CustomApiMode
   maxContextSize?: number
+  maxOutputTokens?: number
   reasoning?: ReasoningConfig
   /** Reasoning used by structured ingest calls; defaults to off. */
   ingestReasoning?: ReasoningConfig
