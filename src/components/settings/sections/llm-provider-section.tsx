@@ -5,7 +5,7 @@ import { invoke } from "@tauri-apps/api/core"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { useWikiStore, type LlmConfig, type ProviderOverride, type ReasoningConfig, type ReasoningMode } from "@/stores/wiki-store"
+import { useWikiStore, type IngestLanguagePolicy, type LlmConfig, type ProviderOverride, type ReasoningConfig, type ReasoningMode } from "@/stores/wiki-store"
 import { availableLlmPresets, findLlmPreset, type LlmPreset } from "../llm-presets"
 import { ContextSizeSelector } from "../context-size-selector"
 import { disabledLlmConfig, resolveConfig } from "../preset-resolver"
@@ -764,6 +764,22 @@ function PresetRow({
             />
             <p className="text-xs text-muted-foreground">
               {t("settings.sections.llm.maxOutputTokensHint")}
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <Label>{t("settings.sections.llm.ingestLanguagePolicy")}</Label>
+            <select
+              value={ov.ingestLanguagePolicy ?? "strict"}
+              onChange={(e) => onChange({ ingestLanguagePolicy: e.target.value as IngestLanguagePolicy })}
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              <option value="strict">{t("settings.sections.llm.ingestLanguagePolicyStrict")}</option>
+              <option value="repair">{t("settings.sections.llm.ingestLanguagePolicyRepair")}</option>
+              <option value="accept">{t("settings.sections.llm.ingestLanguagePolicyAccept")}</option>
+            </select>
+            <p className="text-xs text-muted-foreground">
+              {t("settings.sections.llm.ingestLanguagePolicyHint")}
             </p>
           </div>
 

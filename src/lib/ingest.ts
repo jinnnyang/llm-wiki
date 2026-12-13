@@ -2207,6 +2207,7 @@ async function writeFileBlocks(
   const projectSchemaRouting = await loadProjectWikiSchemaRouting(projectPath)
 
   const targetLang = useWikiStore.getState().outputLanguage
+  const languagePolicy = llmConfig.ingestLanguagePolicy ?? "strict"
   const today = currentWikiDate()
 
   for (const { path: rawRelativePath, content: rawContent } of blocks) {
@@ -2305,18 +2306,27 @@ async function writeFileBlocks(
       !isEntityOrSource &&
       !contentMatchesTargetLanguage(content, targetLang)
     ) {
-      const repaired = await repairLanguageMismatch(content, targetLang, llmConfig, signal)
-      if (repaired && contentMatchesTargetLanguage(repaired, targetLang)) {
-        content = repaired
-        content = sanitizeIngestedFileContent(content)
-        if (!isListingPath(relativePath)) {
-          content = stampGeneratedFrontmatterDates(content, today)
+      if (languagePolicy === "accept") {
+        warnings.push(`Accepted "${relativePath}" with body language not matching target ${targetLang}.`)
+      } else if (languagePolicy === "repair") {
+        const repaired = await repairLanguageMismatch(content, targetLang, llmConfig, signal)
+        if (repaired && contentMatchesTargetLanguage(repaired, targetLang)) {
+          content = repaired
+          content = sanitizeIngestedFileContent(content)
+          if (!isListingPath(relativePath)) {
+            content = stampGeneratedFrontmatterDates(content, today)
+          }
+          content = canonicalizeSourcesField(content, sourceFileName)
+          if (sourceSummaryPath && relativePath === sourceSummaryPath) {
+            content = sourceSummaryMediaRefsForExternalMarkdown(content)
+          }
+          warnings.push(`Translated "${relativePath}" to ${targetLang}.`)
+        } else {
+          const msg = `Dropped "${relativePath}" — body language doesn't match target ${targetLang}.`
+          console.warn(`[ingest] ${msg}`)
+          warnings.push(msg)
+          continue
         }
-        content = canonicalizeSourcesField(content, sourceFileName)
-        if (sourceSummaryPath && relativePath === sourceSummaryPath) {
-          content = sourceSummaryMediaRefsForExternalMarkdown(content)
-        }
-        warnings.push(`Translated "${relativePath}" to ${targetLang}.`)
       } else {
         const msg = `Dropped "${relativePath}" — body language doesn't match target ${targetLang}.`
         console.warn(`[ingest] ${msg}`)
