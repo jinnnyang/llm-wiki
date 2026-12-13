@@ -75,6 +75,21 @@ describe("resolveConfig", () => {
     expect(resolved.reasoning).toEqual({ mode: "auto" })
   })
 
+  it("carries an explicit maxOutputTokens override into every provider config", () => {
+    const preset: LlmPreset = {
+      id: "custom-provider",
+      label: "Custom",
+      provider: "custom",
+      baseUrl: "https://example.test/v1",
+      defaultModel: "model",
+      apiMode: "chat_completions",
+    }
+
+    const resolved = resolveConfig(preset, { maxOutputTokens: 64_000 }, fallbackConfig())
+
+    expect(resolved.maxOutputTokens).toBe(64_000)
+  })
+
   it("keeps an explicit provider-level reasoning override", () => {
     const preset: LlmPreset = {
       id: "qwen",

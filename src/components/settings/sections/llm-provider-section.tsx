@@ -10,6 +10,7 @@ import { availableLlmPresets, findLlmPreset, type LlmPreset } from "../llm-prese
 import { ContextSizeSelector } from "../context-size-selector"
 import { disabledLlmConfig, resolveConfig } from "../preset-resolver"
 import { normalizeEndpoint } from "@/lib/endpoint-normalizer"
+import { normalizeMaxOutputTokens } from "@/lib/output-token-limit"
 import { AZURE_OPENAI_API_VERSION } from "@/lib/azure-openai"
 import { testLlmConnection, testLlmFunction, type ProviderTestResult } from "@/lib/connection-tests"
 import { projectLlmProfile, resolveProjectLlmConfig } from "@/lib/llm-task-routing"
@@ -389,6 +390,8 @@ function PresetRow({
   const azureApiVersion = ov.azureApiVersion ?? preset.azureApiVersion ?? AZURE_OPENAI_API_VERSION
   const azureModelFamily = ov.azureModelFamily ?? preset.azureModelFamily ?? "auto"
   const context = ov.maxContextSize ?? preset.suggestedContextSize ?? 131072
+  const maxOutputTokens = ov.maxOutputTokens
+  const [maxOutputDraft, setMaxOutputDraft] = useState(() => ov.maxOutputTokens?.toString() ?? "")
   const reasoning = ov.reasoning ?? { mode: "auto" as const }
   // "off" by default: what ingest hardcoded before it was settable.
   const ingestReasoning = ov.ingestReasoning ?? { mode: "off" as const }
@@ -396,6 +399,9 @@ function PresetRow({
   const codexCliTimeoutMinutes = Math.max(1, Math.min(240, ov.codexCliTimeoutMinutes ?? 10))
   const requestTimeoutMinutes = Math.max(1, Math.min(1440, ov.requestTimeoutMinutes ?? 30))
   const streamingEnabled = ov.streamingEnabled !== false
+  useEffect(() => {
+    setMaxOutputDraft(ov.maxOutputTokens?.toString() ?? "")
+  }, [ov.maxOutputTokens])
   const [headersText, setHeadersText] = useState(() => llmHeadersToText(ov.customHeaders))
   const [extraBodyText, setExtraBodyText] = useState(() =>
     ov.extraRequestBody ? JSON.stringify(ov.extraRequestBody, null, 2) : "",
@@ -404,6 +410,7 @@ function PresetRow({
   const isLocalCliProvider = preset.provider === "claude-code" || preset.provider === "codex-cli"
   const [testState, setTestState] = useState<ProviderTestState>({ kind: "idle" })
   const hasConfig = !!apiKey || !!ov.baseUrl || !!ov.model || !!ov.azureApiVersion || !!ov.azureModelFamily
+    || typeof ov.maxOutputTokens === "number"
     || Object.keys(ov.customHeaders ?? {}).length > 0
     || Object.keys(ov.extraRequestBody ?? {}).length > 0
     || ov.streamingEnabled === false
@@ -417,7 +424,7 @@ function PresetRow({
 
   const resolvedConfig = useMemo(
     () => resolveConfig(preset, ov, useWikiStore.getState().globalLlmConfig),
-    [apiKey, apiMode, azureApiVersion, azureModelFamily, baseUrl, context, model, preset, reasoning, ov],
+    [apiKey, apiMode, azureApiVersion, azureModelFamily, baseUrl, context, maxOutputTokens, model, preset, reasoning, ov],
   )
 
   async function runProviderTest(kind: "connection" | "function") {
@@ -735,6 +742,29 @@ function PresetRow({
               value={context}
               onChange={(v) => onChange({ maxContextSize: v })}
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label>{t("settings.sections.llm.maxOutputTokens")}</Label>
+            <Input
+              type="number"
+              min={1}
+              step={1}
+              value={maxOutputDraft}
+              placeholder="e.g. 64000"
+              onChange={(e) => setMaxOutputDraft(e.target.value)}
+              onBlur={() => {
+                const normalized = normalizeMaxOutputTokens(maxOutputDraft)
+                onChange({ maxOutputTokens: normalized })
+                setMaxOutputDraft(normalized?.toString() ?? "")
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur()
+              }}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t("settings.sections.llm.maxOutputTokensHint")}
+            </p>
           </div>
 
           <div className="space-y-2 rounded-md border p-3">

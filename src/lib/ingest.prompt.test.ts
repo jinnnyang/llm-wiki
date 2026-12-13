@@ -9,6 +9,7 @@ import {
   computeIngestGenerationMaxTokens,
   computeIngestAnalysisMaxTokens,
   computeIngestReviewMaxTokens,
+  resolveIngestGenerationMaxTokens,
   computeIngestSourceBudget,
   formatIngestWarningLogEntry,
   splitSourceIntoSemanticChunks,
@@ -317,12 +318,22 @@ describe("long-source ingest planning", () => {
     expect(computeIngestGenerationMaxTokens(64_000)).toBe(8_192)
     expect(computeIngestGenerationMaxTokens(128_000)).toBe(16_384)
     expect(computeIngestGenerationMaxTokens(256_000)).toBe(24_576)
+    expect(computeIngestGenerationMaxTokens(512_000)).toBe(32_768)
     expect(computeIngestGenerationMaxTokens(1_000_000)).toBe(32_768)
     expect(computeIngestAnalysisMaxTokens(64_000)).toBe(4_800)
     expect(computeIngestAnalysisMaxTokens(128_000)).toBe(9_600)
     expect(computeIngestAnalysisMaxTokens(256_000)).toBe(19_200)
     expect(computeIngestAnalysisMaxTokens(1_000_000)).toBe(32_768)
     expect(computeIngestReviewMaxTokens(1_000_000)).toBe(16_384)
+  })
+
+  it("uses an explicit maxOutputTokens independent of context size", () => {
+    const base = { ...useWikiStore.getState().llmConfig, maxContextSize: 1_000_000 }
+    expect(resolveIngestGenerationMaxTokens({ ...base, maxOutputTokens: 64_000 })).toBe(64_000)
+    expect(resolveIngestGenerationMaxTokens({ ...base, maxOutputTokens: 8_000 })).toBe(8_000)
+    expect(resolveIngestGenerationMaxTokens({ ...base, maxOutputTokens: 0 })).toBe(32_768)
+    expect(resolveIngestGenerationMaxTokens({ ...base, maxOutputTokens: Number.NaN })).toBe(32_768)
+    expect(resolveIngestGenerationMaxTokens(base)).toBe(32_768)
   })
 
   it("scales source budget from the configured context window instead of a fixed 50k cap", () => {

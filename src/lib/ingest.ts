@@ -13,6 +13,7 @@ import { streamChat } from "@/lib/llm-client"
 import type { LlmConfig, ReasoningConfig } from "@/stores/wiki-store"
 import { useWikiStore } from "@/stores/wiki-store"
 import { parseWithMineruResult } from "@/lib/mineru"
+import { normalizeMaxOutputTokens } from "@/lib/output-token-limit"
 import { useChatStore } from "@/stores/chat-store"
 import { useActivityStore } from "@/stores/activity-store"
 import { useReviewStore, type ReviewItem } from "@/stores/review-store"
@@ -1178,7 +1179,7 @@ async function autoIngestImpl(
       {
         temperature: 0.1,
         reasoning: resolveIngestReasoning(llmConfig),
-        max_tokens: computeIngestGenerationMaxTokens(llmConfig.maxContextSize),
+        max_tokens: resolveIngestGenerationMaxTokens(llmConfig),
       },
     )
   } catch (err) {
@@ -1327,7 +1328,7 @@ async function autoIngestImpl(
           // A repair must regenerate the complete FILE body. Reusing the
           // smaller review budget can immediately truncate the same long page
           // that exhausted the original response.
-          max_tokens: computeIngestGenerationMaxTokens(llmConfig.maxContextSize),
+          max_tokens: resolveIngestGenerationMaxTokens(llmConfig),
         },
       )
       throwIfIngestAborted(signal, activityId)
@@ -2859,6 +2860,18 @@ export function computeIngestGenerationMaxTokens(maxContextSize: number | undefi
   if (maxCtx >= 256_000) return INGEST_GENERATION_TOKENS_256K
   if (maxCtx >= 128_000) return INGEST_GENERATION_TOKENS_128K
   return INGEST_GENERATION_TOKENS_DEFAULT
+}
+
+/**
+ * Explicit model output limit wins over the legacy context-size tier.
+ * `maxOutputTokens` is a token count, independent from the character-based
+ * `maxContextSize` prompt budget.
+ */
+export function resolveIngestGenerationMaxTokens(config: LlmConfig): number {
+  return (
+    normalizeMaxOutputTokens(config.maxOutputTokens) ??
+    computeIngestGenerationMaxTokens(config.maxContextSize)
+  )
 }
 
 export function computeIngestAnalysisMaxTokens(maxContextSize: number | undefined): number {
