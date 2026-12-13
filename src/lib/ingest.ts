@@ -372,6 +372,7 @@ function resolveCaptionConfig(
   }
 }
 import { buildLanguageDirective, getOutputLanguage } from "@/lib/output-language"
+import { normalizeOutputLanguage } from "@/lib/output-language-options"
 import { detectLanguage } from "@/lib/detect-language"
 import { getLanguagePromptName, sameScriptFamily } from "@/lib/language-metadata"
 import {
@@ -1605,6 +1606,7 @@ async function autoIngestImpl(
  * language (observed ~once in 5 real-LLM runs on MiniMax-M2.7-highspeed).
  */
 function contentMatchesTargetLanguage(content: string, target: string): boolean {
+  target = normalizeOutputLanguage(target)
   // Strip frontmatter
   const fmEnd = content.indexOf("\n---\n", 3)
   let body = fmEnd > 0 ? content.slice(fmEnd + 5) : content
@@ -1674,7 +1676,7 @@ export function rewriteIngestPathFromTitleForTargetLanguage(
   // outweigh a short CJK title and silently retain an ASCII filename.
   const shouldUseCjkFilename = !targetLang || targetLang === "auto"
     ? Boolean(title && containsCjk(title))
-    : CJK_OUTPUT_LANGUAGES.has(targetLang)
+    : CJK_OUTPUT_LANGUAGES.has(normalizeOutputLanguage(targetLang))
   if (!shouldUseCjkFilename) {
     return relativePath
   }
@@ -2206,7 +2208,7 @@ async function writeFileBlocks(
   const hardFailures: string[] = []
   const projectSchemaRouting = await loadProjectWikiSchemaRouting(projectPath)
 
-  const targetLang = useWikiStore.getState().outputLanguage
+  const targetLang = normalizeOutputLanguage(useWikiStore.getState().outputLanguage)
   const languagePolicy = llmConfig.ingestLanguagePolicy ?? "strict"
   const today = currentWikiDate()
 
